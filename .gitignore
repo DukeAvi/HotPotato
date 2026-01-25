@@ -1,0 +1,7 @@
+/bin/
+/coverage.out
+/benchmarks/results/raw/*
+/benchmarks/results/processed/*
+!/benchmarks/results/*/.gitkeep
+/benchmarks/profiles/*.pprof
+/benchmarks/plots/*.png
