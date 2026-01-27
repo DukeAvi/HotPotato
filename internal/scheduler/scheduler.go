@@ -19,6 +19,8 @@ func (s *RoundRobin) Pick(pool []*backend.Backend, _ *http.Request) *backend.Bac
 }
 func New(name string) Scheduler {
 	switch name {
+	case "least_active":
+		return least{}
 	case "random":
 		return random{}
 	case "weighted":
