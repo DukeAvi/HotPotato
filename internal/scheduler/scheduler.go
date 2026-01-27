@@ -17,4 +17,12 @@ func (s *RoundRobin) Pick(pool []*backend.Backend, _ *http.Request) *backend.Bac
 	}
 	return pool[(s.next.Add(1)-1)%uint64(len(pool))]
 }
-func New(name string) Scheduler { return &RoundRobin{} }
+func New(name string) Scheduler {
+	switch name {
+	case "random":
+		return random{}
+	case "weighted":
+		return &weighted{current: make(map[*backend.Backend]int)}
+	}
+	return &RoundRobin{}
+}
