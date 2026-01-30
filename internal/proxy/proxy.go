@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"hotpotato/internal/backend"
 	"hotpotato/internal/config"
 	"hotpotato/internal/scheduler"
@@ -9,8 +10,13 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"time"
 )
+
+type trip func(*http.Request) (*http.Response, error)
+
+func (f trip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type Proxy struct {
 	Pool      []*backend.Backend
@@ -42,9 +48,62 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.Active.Add(1)
-	defer b.Active.Add(-1)
+	defer func() { b.Active.Add(-1) }()
 	ctx, cancel := context.WithTimeout(r.Context(), p.timeout)
 	defer cancel()
-	rp := httputil.ReverseProxy{Transport: p.transport, Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(b.URL); pr.SetXForwarded() }, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { http.Error(w, "bad gateway", 502) }}
+	send := func(out *http.Request) (*http.Response, error) {
+		res, err := p.transport.RoundTrip(out)
+		if !failed(res, err) || r.Context().Err() != nil {
+			return res, err
+		}
+		b.Down.Store(true)
+		if !idempotent(out.Method) || ctx.Err() != nil || (out.Body != nil && out.Body != http.NoBody && r.GetBody == nil) {
+			return res, err
+		}
+		pool = slices.DeleteFunc(pool, func(other *backend.Backend) bool { return other == b || other.Down.Load() })
+		next := p.s.Pick(pool, r)
+		if next == nil {
+			return res, err
+		}
+		retry := out.Clone(ctx)
+		if r.GetBody != nil {
+			body, e := r.GetBody()
+			if e != nil {
+				return res, err
+			}
+			retry.Body = body
+		}
+		if res != nil {
+			res.Body.Close()
+		}
+		b.Active.Add(-1)
+		b = next
+		b.Active.Add(1)
+		retry.URL.Scheme = b.URL.Scheme
+		retry.URL.Host = b.URL.Host
+		retry.Host = ""
+		res, err = p.transport.RoundTrip(retry)
+		if failed(res, err) && r.Context().Err() == nil {
+			b.Down.Store(true)
+		}
+		return res, err
+	}
+	rp := httputil.ReverseProxy{Transport: trip(send), Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(b.URL); pr.SetXForwarded() }, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+		if errors.Is(err, context.DeadlineExceeded) {
+			http.Error(w, "gateway timeout", 504)
+			return
+		}
+		http.Error(w, "bad gateway", 502)
+	}}
 	rp.ServeHTTP(w, r.WithContext(ctx))
+}
+func failed(res *http.Response, err error) bool {
+	return err != nil || res.StatusCode == 502 || res.StatusCode == 503 || res.StatusCode == 504
+}
+func idempotent(method string) bool {
+	switch method {
+	case "GET", "HEAD", "PUT", "DELETE", "OPTIONS", "TRACE":
+		return true
+	}
+	return false
 }
