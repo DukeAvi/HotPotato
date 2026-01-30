@@ -72,6 +72,12 @@ func Load(r io.Reader) (Config, error) {
 		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || strings.ContainsAny(b.URL, "?#") || (u.Path != "" && u.Path != "/") || b.Weight < 1 || b.Weight > 1000 {
 			return c, fmt.Errorf("invalid backend %q", b.URL)
 		}
+		if port := u.Port(); port != "" {
+			n, err := strconv.ParseUint(port, 10, 16)
+			if err != nil || n == 0 {
+				return c, errors.New("invalid backend port")
+			}
+		}
 		key := strings.TrimSuffix(b.URL, "/")
 		if seen[key] {
 			return c, errors.New("duplicate backend")
