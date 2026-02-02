@@ -60,7 +60,7 @@ func Load(r io.Reader) (Config, error) {
 	if c.Timeout <= 0 || c.DialTimeout <= 0 || c.IdleTimeout <= 0 || c.HealthInterval <= 0 || c.ShutdownTimeout <= 0 || c.SlowStart < 0 {
 		return c, errors.New("invalid duration")
 	}
-	if c.Algorithm != "round_robin" && c.Algorithm != "weighted" && c.Algorithm != "random" && c.Algorithm != "least_active" && c.Algorithm != "two_choices" {
+	if c.Algorithm != "round_robin" && c.Algorithm != "weighted" && c.Algorithm != "random" && c.Algorithm != "least_active" && c.Algorithm != "two_choices" && c.Algorithm != "consistent_hash" {
 		return c, fmt.Errorf("unknown algorithm %q", c.Algorithm)
 	}
 	if len(c.Backends) == 0 {
