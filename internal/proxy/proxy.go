@@ -23,11 +23,12 @@ type Proxy struct {
 	s         scheduler.Scheduler
 	transport *http.Transport
 	timeout   time.Duration
+	slowStart time.Duration
 }
 
 func New(c config.Config) *Proxy {
 	tr := &http.Transport{DialContext: (&net.Dialer{Timeout: time.Duration(c.DialTimeout), KeepAlive: 30 * time.Second}).DialContext, ForceAttemptHTTP2: true, MaxIdleConns: 512, MaxIdleConnsPerHost: 128, IdleConnTimeout: time.Duration(c.IdleTimeout), ResponseHeaderTimeout: time.Duration(c.Timeout), TLSHandshakeTimeout: time.Duration(c.DialTimeout), ExpectContinueTimeout: time.Second}
-	p := &Proxy{s: scheduler.New(c.Algorithm), transport: tr, timeout: time.Duration(c.Timeout)}
+	p := &Proxy{slowStart: time.Duration(c.SlowStart), s: scheduler.New(c.Algorithm), transport: tr, timeout: time.Duration(c.Timeout)}
 	for _, spec := range c.Backends {
 		u, _ := url.Parse(spec.URL)
 		p.Pool = append(p.Pool, &backend.Backend{URL: u, Weight: spec.Weight})
@@ -37,10 +38,18 @@ func New(c config.Config) *Proxy {
 func (p *Proxy) Close() { p.transport.CloseIdleConnections() }
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	pool := make([]*backend.Backend, 0, len(p.Pool))
+	var fallback *backend.Backend
 	for _, b := range p.Pool {
 		if !b.Down.Load() {
+			fallback = b
+			if !b.Ready(p.slowStart) {
+				continue
+			}
 			pool = append(pool, b)
 		}
+	}
+	if len(pool) == 0 && fallback != nil {
+		pool = append(pool, fallback)
 	}
 	b := p.s.Pick(pool, r)
 	if b == nil {

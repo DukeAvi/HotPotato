@@ -33,7 +33,7 @@ func Run(ctx context.Context, pool []*backend.Backend, interval, timeout time.Du
 				if ctx.Err() != nil {
 					return
 				}
-				b.Down.Store(!ok)
+				b.Health(ok)
 				select {
 				case <-ctx.Done():
 					return
