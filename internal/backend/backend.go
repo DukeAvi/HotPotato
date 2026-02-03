@@ -11,6 +11,7 @@ type Backend struct {
 	URL       *url.URL
 	Weight    int
 	Active    atomic.Int64
+	Attempts  atomic.Uint64
 	Down      atomic.Bool
 	recovered atomic.Int64
 }

@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
@@ -18,6 +19,7 @@ import (
 
 func main() {
 	path := flag.String("config", "configs/local.json", "configuration file")
+	profile := flag.Bool("pprof", false, "serve debugging profiles")
 	flag.Parse()
 	f, err := os.Open(*path)
 	if err != nil {
@@ -33,7 +35,17 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	go health.Run(ctx, p.Pool, time.Duration(cfg.HealthInterval), time.Duration(cfg.Timeout))
-	s := http.Server{Addr: cfg.Listen, Handler: p, ReadHeaderTimeout: time.Duration(cfg.Timeout), IdleTimeout: time.Duration(cfg.IdleTimeout)}
+	mux := http.NewServeMux()
+	mux.Handle("/", p)
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) { p.Metrics.Write(w, p.Pool) })
+	if *profile {
+		mux.HandleFunc("/debug/pprof/", pprof.Index)
+		mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+		mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+		mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+		mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	}
+	s := http.Server{Addr: cfg.Listen, Handler: mux, ReadHeaderTimeout: time.Duration(cfg.Timeout), IdleTimeout: time.Duration(cfg.IdleTimeout)}
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		log.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"hotpotato/internal/backend"
 	"hotpotato/internal/config"
+	"hotpotato/internal/metrics"
 	"hotpotato/internal/scheduler"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ type trip func(*http.Request) (*http.Response, error)
 func (f trip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type Proxy struct {
+	Metrics   metrics.Metrics
 	Pool      []*backend.Backend
 	s         scheduler.Scheduler
 	transport *http.Transport
@@ -37,6 +39,7 @@ func New(c config.Config) *Proxy {
 }
 func (p *Proxy) Close() { p.transport.CloseIdleConnections() }
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p.Metrics.Requests.Add(1)
 	pool := make([]*backend.Backend, 0, len(p.Pool))
 	var fallback *backend.Backend
 	for _, b := range p.Pool {
@@ -53,10 +56,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	b := p.s.Pick(pool, r)
 	if b == nil {
+		p.Metrics.Unavailable.Add(1)
 		http.Error(w, "no backend", 503)
 		return
 	}
 	b.Active.Add(1)
+	b.Attempts.Add(1)
 	defer func() { b.Active.Add(-1) }()
 	ctx, cancel := context.WithTimeout(r.Context(), p.timeout)
 	defer cancel()
@@ -87,7 +92,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		b.Active.Add(-1)
 		b = next
+		p.Metrics.Retries.Add(1)
 		b.Active.Add(1)
+		b.Attempts.Add(1)
 		retry.URL.Scheme = b.URL.Scheme
 		retry.URL.Host = b.URL.Host
 		retry.Host = ""
