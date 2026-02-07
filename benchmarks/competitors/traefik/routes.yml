@@ -1,0 +1,12 @@
+http:
+  routers:
+    main:
+      rule: PathPrefix(`/`)
+      service: pool
+  services:
+    pool:
+      loadBalancer:
+        servers:
+          - url: http://backend1:9000
+          - url: http://backend2:9000
+          - url: http://backend3:9000

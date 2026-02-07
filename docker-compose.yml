@@ -16,3 +16,22 @@ services:
     volumes: ["${HP_CONFIG:-./configs/compose.json}:/etc/hotpotato.json:ro"]
     ports: ["127.0.0.1:8080:8080"]
     depends_on: [backend1, backend2, backend3]
+  nginx:
+    image: nginx:1.28-alpine
+    profiles: [competitors]
+    volumes: ["./benchmarks/competitors/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on: [backend1, backend2, backend3]
+  haproxy:
+    image: haproxy:3.2-alpine
+    profiles: [competitors]
+    volumes: ["./benchmarks/competitors/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    ports: ["127.0.0.1:8082:8080"]
+    depends_on: [backend1, backend2, backend3]
+  traefik:
+    image: traefik:v3.5
+    profiles: [competitors]
+    command: ["--configFile=/etc/traefik/static.yml"]
+    volumes: ["./benchmarks/competitors/traefik:/etc/traefik:ro"]
+    ports: ["127.0.0.1:8083:8080"]
+    depends_on: [backend1, backend2, backend3]

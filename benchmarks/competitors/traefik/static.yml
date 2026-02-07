@@ -1,0 +1,15 @@
+entryPoints:
+  web:
+    address: ':8080'
+    transport:
+      respondingTimeouts:
+        idleTimeout: 90s
+providers:
+  file:
+    filename: /etc/traefik/routes.yml
+serversTransport:
+  maxIdleConnsPerHost: 128
+  forwardingTimeouts:
+    dialTimeout: 1s
+    idleConnTimeout: 90s
+    responseHeaderTimeout: 5s
