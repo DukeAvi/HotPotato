@@ -21,3 +21,8 @@ bench-competitors:
 	$(MAKE) bench-traefik
 clean:
 	rm -f coverage.out bin/balancer bin/backend
+
+EXPERIMENTS := potato slow-backend black-friday
+.PHONY: $(addprefix experiment-,$(EXPERIMENTS))
+$(addprefix experiment-,$(EXPERIMENTS)):
+	bash benchmarks/experiments/run.sh $(@:experiment-%=%)
