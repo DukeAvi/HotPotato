@@ -5,3 +5,19 @@ test:
 	go test ./...
 test-race:
 	go test -race ./...
+
+.PHONY: test-integration test-coverage bench bench-baseline bench-nginx bench-haproxy bench-traefik bench-competitors clean
+test-integration:
+	go test ./tests/...
+test-coverage:
+	go test -coverprofile=coverage.out ./...
+bench:
+	bash benchmarks/scripts/bench.sh balancer
+bench-baseline bench-nginx bench-haproxy bench-traefik:
+	bash benchmarks/scripts/bench.sh $(@:bench-%=%)
+bench-competitors:
+	$(MAKE) bench-nginx
+	$(MAKE) bench-haproxy
+	$(MAKE) bench-traefik
+clean:
+	rm -f coverage.out bin/balancer bin/backend
