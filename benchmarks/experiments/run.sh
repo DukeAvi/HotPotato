@@ -44,5 +44,24 @@ case "$scenario" in
     stack
     load overnight 8080 64 28800s
     metrics end ;;
+  thundering-herd)
+    stack
+    docker compose stop backend2 backend3
+    trap 'docker compose start backend2 backend3' EXIT
+    (sleep 5; docker compose start backend2 backend3) &
+    change=$!
+    load recovery-burst 8080 256 25s
+    wait "$change"
+    metrics recovered ;;
+  fairness)
+    trap restore EXIT
+    for algorithm in round_robin weighted random least_active two_choices consistent_hash; do
+      export HP_CONFIG="$PWD/$raw/$algorithm.json"
+      sed "s/round_robin/$algorithm/" configs/compose.json > "$HP_CONFIG"
+      stack
+      metrics "$algorithm-before"
+      load "$algorithm" 8080
+      metrics "$algorithm-after"
+    done ;;
   *) exit 2 ;;
 esac
