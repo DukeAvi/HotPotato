@@ -21,5 +21,28 @@ case "$scenario" in
   black-friday)
     stack
     k6 run --summary-export="$raw/spike.json" benchmarks/workloads/spike.js | tee "$raw/spike.log" ;;
+  failover)
+    stack
+    trap 'docker compose start backend2' EXIT
+    (sleep 8; docker compose stop backend2; sleep 8; docker compose start backend2) &
+    change=$!
+    load failover 8080 64 40s
+    wait "$change"
+    metrics recovered ;;
+  david)
+    stack
+    id=$(docker compose ps -q balancer)
+    read -r cpu memory swap < <(docker inspect -f '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "$id")
+    original=$(awk -v cpu="$cpu" 'BEGIN {print cpu / 1e9}')
+    trap 'docker update --cpus="$original" --memory="$memory" --memory-swap="$swap" "$id"' EXIT
+    for spec in 'small 0.25 64m' 'large 2 512m'; do
+      read -r label cpus mem <<< "$spec"
+      docker update --cpus="$cpus" --memory="$mem" --memory-swap="$mem" "$id"
+      load "$label" 8080
+    done ;;
+  overnight)
+    stack
+    load overnight 8080 64 28800s
+    metrics end ;;
   *) exit 2 ;;
 esac

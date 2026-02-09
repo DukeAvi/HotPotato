@@ -22,7 +22,7 @@ bench-competitors:
 clean:
 	rm -f coverage.out bin/balancer bin/backend
 
-EXPERIMENTS := potato slow-backend black-friday
+EXPERIMENTS := potato slow-backend black-friday failover david overnight
 .PHONY: $(addprefix experiment-,$(EXPERIMENTS))
 $(addprefix experiment-,$(EXPERIMENTS)):
 	bash benchmarks/experiments/run.sh $(@:experiment-%=%)
