@@ -26,3 +26,9 @@ EXPERIMENTS := potato slow-backend black-friday failover david overnight thunder
 .PHONY: $(addprefix experiment-,$(EXPERIMENTS))
 $(addprefix experiment-,$(EXPERIMENTS)):
 	bash benchmarks/experiments/run.sh $(@:experiment-%=%)
+
+.PHONY: report plots
+report:
+	python3 benchmarks/scripts/report.py
+plots:
+	python3 benchmarks/scripts/report.py --plots
