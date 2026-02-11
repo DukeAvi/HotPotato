@@ -63,5 +63,14 @@ case "$scenario" in
       load "$algorithm" 8080
       metrics "$algorithm-after"
     done ;;
+  overhead)
+    stack
+    load direct 9000 32
+    load proxied 8080 32 ;;
+  saturation)
+    stack
+    for clients in 4 16 32 64 128 256; do
+      load "clients-$clients" 8080 "$clients"
+    done ;;
   *) exit 2 ;;
 esac
