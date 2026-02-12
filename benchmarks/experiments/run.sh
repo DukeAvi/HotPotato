@@ -32,9 +32,7 @@ case "$scenario" in
   david)
     stack
     id=$(docker compose ps -q balancer)
-    read -r cpu memory swap < <(docker inspect -f '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "$id")
-    original=$(awk -v cpu="$cpu" 'BEGIN {print cpu / 1e9}')
-    trap 'docker update --cpus="$original" --memory="$memory" --memory-swap="$swap" "$id"' EXIT
+    trap 'docker compose up -d --force-recreate --no-deps balancer' EXIT
     for spec in 'small 0.25 64m' 'large 2 512m'; do
       read -r label cpus mem <<< "$spec"
       docker update --cpus="$cpus" --memory="$mem" --memory-swap="$mem" "$id"

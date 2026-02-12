@@ -9,10 +9,10 @@ services:
     <<: *backend
   backend3:
     <<: *backend
-    command: [backend, -latency, "${BACKEND_DELAY:-0s}", -gray=${GRAY:-false}]
+    command: [backend, -latency, "${BACKEND_DELAY:-0s}", "-gray=${GRAY:-false}"]
   balancer:
     build: .
-    command: [balancer, -config, /etc/hotpotato.json, -pprof=${PROFILE:-false}]
+    command: [balancer, -config, /etc/hotpotato.json, "-pprof=${PROFILE:-false}"]
     volumes: ["${HP_CONFIG:-./configs/compose.json}:/etc/hotpotato.json:ro"]
     ports: ["127.0.0.1:8080:8080"]
     depends_on: [backend1, backend2, backend3]

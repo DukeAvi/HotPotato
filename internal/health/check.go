@@ -13,7 +13,7 @@ import (
 func Run(ctx context.Context, pool []*backend.Backend, interval, timeout time.Duration) {
 	tr := &http.Transport{IdleConnTimeout: interval * 2}
 	defer tr.CloseIdleConnections()
-	client := &http.Client{Timeout: timeout, Transport: tr}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Timeout: timeout, Transport: tr}
 	var wg sync.WaitGroup
 	for _, b := range pool {
 		wg.Add(1)
