@@ -13,6 +13,7 @@ import (
 	"net/http/pprof"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 )
@@ -39,6 +40,7 @@ func main() {
 	mux.Handle("/", p)
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) { p.Metrics.Write(w, p.Pool) })
 	if *profile {
+		runtime.SetMutexProfileFraction(5)
 		mux.HandleFunc("/debug/pprof/", pprof.Index)
 		mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
 		mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)

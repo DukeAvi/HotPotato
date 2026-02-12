@@ -32,3 +32,10 @@ report:
 	python3 benchmarks/scripts/report.py
 plots:
 	python3 benchmarks/scripts/report.py --plots
+
+.PHONY: experiment-allocations profile-cpu profile-memory profile-mutex
+experiment-allocations:
+	@out=$$(mktemp benchmarks/results/raw/allocations-XXXXXX); \
+	go test -run '^$$' -bench '^BenchmarkProxy$$' -benchmem ./internal/proxy > "$$out" && cat "$$out"
+profile-cpu profile-memory profile-mutex:
+	bash benchmarks/scripts/profile.sh $(@:profile-%=%)
