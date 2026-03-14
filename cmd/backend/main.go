@@ -37,6 +37,11 @@ func main() {
 		if *jitter > 0 {
 			delay += time.Duration(rand.Int64N(int64(*jitter)))
 		}
+		if !health {
+			if extra, err := time.ParseDuration(r.URL.Query().Get("delay")); err == nil && extra > 0 {
+				delay += min(extra, 5*time.Second, time.Duration(math.MaxInt64)-delay)
+			}
+		}
 		if delay > 0 {
 			timer := time.NewTimer(delay)
 			defer timer.Stop()

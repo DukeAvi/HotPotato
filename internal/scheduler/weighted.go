@@ -1,7 +1,7 @@
 package scheduler
 
 import (
-	"hotpotato/internal/backend"
+	"github.com/dukeavi/hotpotato/internal/backend"
 	"math/rand/v2"
 	"net/http"
 	"sync"

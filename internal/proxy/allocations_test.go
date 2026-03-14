@@ -1,7 +1,7 @@
 package proxy
 
 import (
-	"hotpotato/internal/config"
+	"github.com/dukeavi/hotpotato/internal/config"
 	"net/http"
 	"net/http/httptest"
 	"testing"

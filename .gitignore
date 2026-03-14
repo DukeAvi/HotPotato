@@ -1,4 +1,6 @@
 /bin/
+/backend
+/balancer
 /coverage.out
 /benchmarks/results/raw/*
 /benchmarks/results/processed/*

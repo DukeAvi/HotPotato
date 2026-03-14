@@ -13,6 +13,5 @@ Streaming uploads are not buffered. With no eligible peers the proxy sends 503.
 
 Each backend has a separate `/health` probe. A 2xx reply puts it back in the
 pool. During `slow_start`, its chance of admission grows linearly with elapsed
-time; a lone recovering backend can still serve traffic. A fast health reply
-does not measure application latency. SIGTERM stops accepting connections and
+time; a lone recovering backend can still serve traffic. SIGTERM stops accepting connections and
 gives active handlers the shutdown interval to finish.

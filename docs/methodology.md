@@ -2,8 +2,9 @@
 
 Use the same host, engine version, CPU allocation and backend payload for a
 comparison. Record the commit, image digests, WSL limits and tool versions.
-Run one target at a time. Warm each path once, then repeat with the same
-concurrency and duration. Keep warmup logs separate from measured runs.
+Run one target at a time. Each measured wrk run is preceded by a warmup
+(`WARMUP`, skipped with `0s`). Repeat the invocation with the same concurrency
+and duration to observe run-to-run variation.
 
 All four proxies use equal-weight round robin, persistent HTTP connections
 and no access log. Configs target a 1s dial timeout, 5s response timeout and

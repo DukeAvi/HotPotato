@@ -2,8 +2,8 @@ package integration
 
 import (
 	"fmt"
-	"hotpotato/internal/config"
-	"hotpotato/internal/proxy"
+	"github.com/dukeavi/hotpotato/internal/config"
+	"github.com/dukeavi/hotpotato/internal/proxy"
 	"io"
 	"net/http"
 	"net/http/httptest"

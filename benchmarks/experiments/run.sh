@@ -40,6 +40,9 @@ case "$scenario" in
     done ;;
   overnight)
     stack
+    (while metrics "sample-$(date +%s)"; do sleep "${SAMPLE_INTERVAL:-60}"; done) &
+    sampler=$!
+    trap 'kill "$sampler" 2>/dev/null || true' EXIT
     load overnight 8080 64 28800s
     metrics end ;;
   thundering-herd)
@@ -58,7 +61,7 @@ case "$scenario" in
       sed "s/round_robin/$algorithm/" configs/compose.json > "$HP_CONFIG"
       stack
       metrics "$algorithm-before"
-      load "$algorithm" 8080
+      WRK_SCRIPT=benchmarks/workloads/mixed.lua load "$algorithm" 8080
       metrics "$algorithm-after"
     done ;;
   overhead)

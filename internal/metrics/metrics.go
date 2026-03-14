@@ -2,7 +2,7 @@ package metrics
 
 import (
 	"fmt"
-	"hotpotato/internal/backend"
+	"github.com/dukeavi/hotpotato/internal/backend"
 	"net/http"
 	"strconv"
 	"sync/atomic"

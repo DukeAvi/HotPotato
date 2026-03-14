@@ -32,5 +32,6 @@ func (b *Backend) Ready(window time.Duration) bool {
 		return true
 	}
 	elapsed := time.Now().UnixNano() - start
+	// Gradually admit traffic so a recovering peer has time to warm up.
 	return elapsed >= int64(window) || rand.Int64N(int64(window)) < elapsed
 }

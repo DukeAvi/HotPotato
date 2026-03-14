@@ -43,7 +43,15 @@ type Config struct {
 }
 
 func Load(r io.Reader) (Config, error) {
-	c := Config{Listen: ":8080", Algorithm: "round_robin", Timeout: Duration(5 * time.Second), DialTimeout: Duration(time.Second), IdleTimeout: Duration(90 * time.Second), HealthInterval: Duration(2 * time.Second), ShutdownTimeout: Duration(10 * time.Second)}
+	c := Config{
+		Listen:          ":8080",
+		Algorithm:       "round_robin",
+		Timeout:         Duration(5 * time.Second),
+		DialTimeout:     Duration(time.Second),
+		IdleTimeout:     Duration(90 * time.Second),
+		HealthInterval:  Duration(2 * time.Second),
+		ShutdownTimeout: Duration(10 * time.Second),
+	}
 	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {
@@ -57,10 +65,13 @@ func Load(r io.Reader) (Config, error) {
 	if err != nil || e != nil || p < 1 || p > 65535 {
 		return c, errors.New("invalid listen address")
 	}
-	if c.Timeout <= 0 || c.DialTimeout <= 0 || c.IdleTimeout <= 0 || c.HealthInterval <= 0 || c.ShutdownTimeout <= 0 || c.SlowStart < 0 {
+	if c.Timeout <= 0 || c.DialTimeout <= 0 || c.IdleTimeout <= 0 ||
+		c.HealthInterval <= 0 || c.ShutdownTimeout <= 0 || c.SlowStart < 0 {
 		return c, errors.New("invalid duration")
 	}
-	if c.Algorithm != "round_robin" && c.Algorithm != "weighted" && c.Algorithm != "random" && c.Algorithm != "least_active" && c.Algorithm != "two_choices" && c.Algorithm != "consistent_hash" {
+	switch c.Algorithm {
+	case "round_robin", "weighted", "random", "least_active", "two_choices", "consistent_hash":
+	default:
 		return c, fmt.Errorf("unknown algorithm %q", c.Algorithm)
 	}
 	if len(c.Backends) == 0 {
@@ -69,7 +80,9 @@ func Load(r io.Reader) (Config, error) {
 	seen := map[string]bool{}
 	for _, b := range c.Backends {
 		u, err := url.Parse(b.URL)
-		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || strings.ContainsAny(b.URL, "?#") || (u.Path != "" && u.Path != "/") || b.Weight < 1 || b.Weight > 1000 {
+		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
+			u.User != nil || strings.ContainsAny(b.URL, "?#") || (u.Path != "" && u.Path != "/") ||
+			b.Weight < 1 || b.Weight > 1000 {
 			return c, fmt.Errorf("invalid backend %q", b.URL)
 		}
 		if port := u.Port(); port != "" {

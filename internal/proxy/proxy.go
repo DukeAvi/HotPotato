@@ -3,10 +3,10 @@ package proxy
 import (
 	"context"
 	"errors"
-	"hotpotato/internal/backend"
-	"hotpotato/internal/config"
-	"hotpotato/internal/metrics"
-	"hotpotato/internal/scheduler"
+	"github.com/dukeavi/hotpotato/internal/backend"
+	"github.com/dukeavi/hotpotato/internal/config"
+	"github.com/dukeavi/hotpotato/internal/metrics"
+	"github.com/dukeavi/hotpotato/internal/scheduler"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -29,7 +29,16 @@ type Proxy struct {
 }
 
 func New(c config.Config) *Proxy {
-	tr := &http.Transport{DialContext: (&net.Dialer{Timeout: time.Duration(c.DialTimeout), KeepAlive: 30 * time.Second}).DialContext, ForceAttemptHTTP2: true, MaxIdleConns: 512, MaxIdleConnsPerHost: 128, IdleConnTimeout: time.Duration(c.IdleTimeout), ResponseHeaderTimeout: time.Duration(c.Timeout), TLSHandshakeTimeout: time.Duration(c.DialTimeout), ExpectContinueTimeout: time.Second}
+	tr := &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: time.Duration(c.DialTimeout), KeepAlive: 30 * time.Second}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          512,
+		MaxIdleConnsPerHost:   128,
+		IdleConnTimeout:       time.Duration(c.IdleTimeout),
+		ResponseHeaderTimeout: time.Duration(c.Timeout),
+		TLSHandshakeTimeout:   time.Duration(c.DialTimeout),
+		ExpectContinueTimeout: time.Second,
+	}
 	p := &Proxy{slowStart: time.Duration(c.SlowStart), s: scheduler.New(c.Algorithm), transport: tr, timeout: time.Duration(c.Timeout)}
 	for _, spec := range c.Backends {
 		u, _ := url.Parse(spec.URL)
@@ -51,6 +60,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			pool = append(pool, b)
 		}
 	}
+	// Slow start should not reject traffic when only recovering peers are up.
 	if len(pool) == 0 && fallback != nil {
 		pool = append(pool, fallback)
 	}
@@ -71,6 +81,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return res, err
 		}
 		b.Down.Store(true)
+		// Retry only when the request can be replayed safely within its original deadline.
 		if !idempotent(out.Method) || ctx.Err() != nil || (out.Body != nil && out.Body != http.NoBody && r.GetBody == nil) {
 			return res, err
 		}
@@ -104,13 +115,21 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return res, err
 	}
-	rp := httputil.ReverseProxy{Transport: trip(send), Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(b.URL); pr.SetXForwarded() }, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-		if errors.Is(err, context.DeadlineExceeded) {
-			http.Error(w, "gateway timeout", 504)
-			return
-		}
-		http.Error(w, "bad gateway", 502)
-	}}
+	rp := httputil.ReverseProxy{
+		Transport: trip(send),
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(b.URL)
+			pr.SetXForwarded()
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			var ne net.Error
+			if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+				http.Error(w, "gateway timeout", 504)
+				return
+			}
+			http.Error(w, "bad gateway", 502)
+		},
+	}
 	rp.ServeHTTP(w, r.WithContext(ctx))
 }
 func failed(res *http.Response, err error) bool {

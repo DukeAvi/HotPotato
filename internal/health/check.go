@@ -2,7 +2,7 @@ package health
 
 import (
 	"context"
-	"hotpotato/internal/backend"
+	"github.com/dukeavi/hotpotato/internal/backend"
 	"io"
 	"net/http"
 	"net/url"

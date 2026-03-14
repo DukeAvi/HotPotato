@@ -3,7 +3,7 @@ package scheduler
 import (
 	"crypto/sha256"
 	"encoding/binary"
-	"hotpotato/internal/backend"
+	"github.com/dukeavi/hotpotato/internal/backend"
 	"net"
 	"net/http"
 	"slices"
@@ -31,6 +31,7 @@ func (s *consistent) Pick(pool []*backend.Backend, r *http.Request) *backend.Bac
 		return nil
 	}
 	ring := s.last.Load()
+	// Reuse the ring while the same peers remain eligible.
 	if ring == nil || !slices.Equal(pool, ring.pool) {
 		ring = buildRing(pool)
 		s.last.Store(ring)

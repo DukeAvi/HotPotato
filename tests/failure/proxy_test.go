@@ -2,12 +2,13 @@ package failure
 
 import (
 	"context"
-	"hotpotato/internal/config"
-	"hotpotato/internal/health"
-	"hotpotato/internal/proxy"
+	"github.com/dukeavi/hotpotato/internal/config"
+	"github.com/dukeavi/hotpotato/internal/health"
+	"github.com/dukeavi/hotpotato/internal/proxy"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -53,6 +54,51 @@ func TestTimeout(t *testing.T) {
 	defer up.Close()
 	if got := request(proxyFor(t, up.URL), "GET"); got != 504 {
 		t.Fatal(got)
+	}
+}
+
+func TestConcurrentHealthChanges(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	first := httptest.NewServer(ok)
+	defer first.Close()
+	second := httptest.NewServer(ok)
+	defer second.Close()
+	p := proxyFor(t, first.URL, second.URL)
+
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for down := true; ; down = !down {
+			p.Pool[0].Down.Store(down)
+			select {
+			case <-stop:
+				return
+			default:
+				runtime.Gosched()
+			}
+		}
+	}()
+
+	var workers sync.WaitGroup
+	for range 8 {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for range 20 {
+				if got := request(p, http.MethodGet); got != http.StatusOK {
+					t.Errorf("GET returned %d, want 200", got)
+				}
+			}
+		}()
+	}
+	workers.Wait()
+	close(stop)
+	<-done
+	for _, b := range p.Pool {
+		if active := b.Active.Load(); active != 0 {
+			t.Errorf("%s has %d active requests, want 0", b.URL, active)
+		}
 	}
 }
 func TestHealthRecovery(t *testing.T) {

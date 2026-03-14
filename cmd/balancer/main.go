@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"hotpotato/internal/config"
-	"hotpotato/internal/health"
-	"hotpotato/internal/proxy"
+	"github.com/dukeavi/hotpotato/internal/config"
+	"github.com/dukeavi/hotpotato/internal/health"
+	"github.com/dukeavi/hotpotato/internal/proxy"
 	"log"
 	"net"
 	"net/http"
@@ -47,7 +47,12 @@ func main() {
 		mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
 		mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	}
-	s := http.Server{Addr: cfg.Listen, Handler: mux, ReadHeaderTimeout: time.Duration(cfg.Timeout), IdleTimeout: time.Duration(cfg.IdleTimeout)}
+	s := http.Server{
+		Addr:              cfg.Listen,
+		Handler:           mux,
+		ReadHeaderTimeout: time.Duration(cfg.Timeout),
+		IdleTimeout:       time.Duration(cfg.IdleTimeout),
+	}
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		log.Fatal(err)
